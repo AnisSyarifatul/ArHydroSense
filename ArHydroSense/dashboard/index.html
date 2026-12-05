@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ArHydroSense Dashboard</title>
+
+    <!-- Library MQTT -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+    <!-- Library Grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: Arial, sans-serif;
+      }
+
+      body {
+        background: #f1f5f9;
+        color: #1e293b;
+        padding: 25px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: auto;
+      }
+
+      header {
+        background: #14532d;
+        color: white;
+        padding: 25px;
+        border-radius: 15px;
+        margin-bottom: 25px;
+      }
+
+      header h1 {
+        font-size: 27px;
+        margin-bottom: 8px;
+      }
+
+      header p {
+        color: #dcfce7;
+        font-size: 14px;
+      }
+
+      .connection {
+        background: white;
+        padding: 17px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        box-shadow: 0 2px 8px #00000008;
+      }
+
+      .status {
+        font-weight: bold;
+      }
+
+      .online {
+        color: #16a34a;
+      }
+
+      .offline {
+        color: #dc2626;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+        margin-bottom: 22px;
+      }
+
+      .card {
+        background: white;
+        padding: 22px;
+        border-radius: 14px;
+        box-shadow: 0 2px 8px #00000008;
+      }
+
+      .card h3 {
+        color: #64748b;
+        font-size: 14px;
+        margin-bottom: 17px;
+      }
+
+      .value {
+        font-size: 32px;
+        font-weight: bold;
+        color: #14532d;
+      }
+
+      .unit {
+        font-size: 16px;
+        color: #64748b;
+      }
+
+      .description {
+        color: #64748b;
+        font-size: 12px;
+        margin-top: 10px;
+      }
+
+      .panel {
+        background: white;
+        padding: 23px;
+        border-radius: 14px;
+        margin-bottom: 22px;
+        box-shadow: 0 2px 8px #00000008;
+      }
+
+      .panel h2 {
+        font-size: 18px;
+        margin-bottom: 20px;
+      }
+
+      .pump {
+        font-size: 25px;
+        font-weight: bold;
+      }
+
+      .pump-on {
+        color: #16a34a;
+      }
+
+      .pump-off {
+        color: #dc2626;
+      }
+
+      .footer {
+        text-align: center;
+        color: #64748b;
+        padding: 20px;
+        font-size: 13px;
+      }
+
+      @media (max-width: 750px) {
+        .cards {
+          grid-template-columns: 1fr;
+        }
+
+        header h1 {
+          font-size: 22px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>🌱 ArHydroSense</h1>
+        <p>Smart Automatic Plant Watering and Real-Time Monitoring System</p>
+      </header>
+
+      <!-- Koneksi -->
+      <div class="connection">
+        <div>
+          Status MQTT:
+          <span id="mqttStatus" class="status offline"> Menghubungkan... </span>
+        </div>
+
+        <div>
+          Status Data:
+          <span id="dataStatus" class="status offline"> Belum ada data </span>
+        </div>
+      </div>
+
+      <!-- Kartu Monitoring -->
+      <div class="cards">
+        <div class="card">
+          <h3>💧 Kelembapan Tanah</h3>
+          <div class="value">
+            <span id="soil">--</span>
+            <span class="unit">%</span>
+          </div>
+          <p class="description">Persentase kelembapan tanah</p>
+        </div>
+
+        <div class="card">
+          <h3>📊 Nilai Mentah Sensor</h3>
+          <div class="value" id="rawSoil">--</div>
+          <p class="description">Pembacaan analog sensor (ADC)</p>
+        </div>
+
+        <div class="card">
+          <h3>🚿 Status Pompa</h3>
+          <div class="pump pump-off" id="pump">MENUNGGU</div>
+          <p class="description">Kondisi relay dan pompa air</p>
+        </div>
+      </div>
+
+      <!-- Kondisi Sistem -->
+      <div class="panel">
+        <h2>🌿 Kondisi Sistem</h2>
+
+        <h3 id="systemStatus">Menunggu data ESP32...</h3>
+
+        <p class="description">
+          Data terakhir diterima:
+          <span id="lastUpdate">Belum tersedia</span>
+        </p>
+      </div>
+
+      <!-- Grafik -->
+      <div class="panel">
+        <h2>📈 Grafik Kelembapan Tanah</h2>
+
+        <canvas id="soilChart"></canvas>
+      </div>
+
+      <div class="footer">ArHydroSense © 2026 | ESP32 + MQTT + EMQX</div>
+    </div>
+
+    <script>
+      // =========================
+      // KONFIGURASI MQTT
+      // =========================
+
+      const MQTT_BROKER = "wss://broker.emqx.io:8084/mqtt";
+
+      const MQTT_TOPIC = "ArHydroSense/data";
+
+      const clientId =
+        "dashboard-ArHydroSense-" + Math.random().toString(16).substring(2, 10);
+
+      const client = mqtt.connect(MQTT_BROKER, {
+        clientId: clientId,
+        clean: true,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000,
+      });
+
+      // =========================
+      // GRAFIK KELEMBAPAN
+      // =========================
+
+      const ctx = document.getElementById("soilChart");
+
+      const soilChart = new Chart(ctx, {
+        type: "line",
+
+        data: {
+          labels: [],
+
+          datasets: [
+            {
+              label: "Kelembapan Tanah (%)",
+              data: [],
+              borderColor: "#16a34a",
+              backgroundColor: "rgba(22,163,74,0.12)",
+              fill: true,
+              tension: 0.35,
+            },
+          ],
+        },
+
+        options: {
+          responsive: true,
+
+          scales: {
+            y: {
+              min: 0,
+              max: 100,
+              title: {
+                display: true,
+                text: "Kelembapan (%)",
+              },
+            },
+          },
+        },
+      });
+
+      // =========================
+      // STATUS KONEKSI MQTT
+      // =========================
+
+      client.on("connect", function () {
+        console.log("MQTT Connected!");
+
+        document.getElementById("mqttStatus").textContent = "Terhubung";
+
+        document.getElementById("mqttStatus").className = "status online";
+
+        client.subscribe(MQTT_TOPIC, function (err) {
+          if (!err) {
+            console.log("Subscribe:", MQTT_TOPIC);
+          } else {
+            console.error("Subscribe gagal:", err);
+          }
+        });
+      });
+
+      client.on("reconnect", function () {
+        document.getElementById("mqttStatus").textContent =
+          "Menghubungkan ulang...";
+
+        document.getElementById("mqttStatus").className = "status offline";
+      });
+
+      client.on("error", function (error) {
+        console.error("MQTT Error:", error);
+      });
+
+      client.on("offline", function () {
+        document.getElementById("mqttStatus").textContent = "Offline";
+
+        document.getElementById("mqttStatus").className = "status offline";
+      });
+
+      // =========================
+      // MENERIMA DATA ESP32
+      // =========================
+
+      client.on("message", function (topic, message) {
+        try {
+          const data = JSON.parse(message.toString());
+
+          console.log("Data diterima:", data);
+
+          // Validasi data
+          if (
+            !Number.isFinite(data.soil) ||
+            !Number.isFinite(data.soil_raw) ||
+            !["NYALA", "MATI"].includes(data.pump) ||
+            typeof data.status !== "string"
+          ) {
+            throw new Error("Format data tidak sesuai");
+          }
+
+          // Tampilkan kelembapan
+          document.getElementById("soil").textContent = data.soil;
+
+          // Tampilkan nilai mentah
+          document.getElementById("rawSoil").textContent = data.soil_raw;
+
+          // Tampilkan status pompa
+          const pumpElement = document.getElementById("pump");
+
+          pumpElement.textContent = data.pump;
+
+          pumpElement.className =
+            data.pump === "NYALA" ? "pump pump-on" : "pump pump-off";
+
+          // Tampilkan kondisi sistem
+          document.getElementById("systemStatus").textContent = data.status;
+
+          // Waktu pembaruan
+          const now = new Date();
+
+          document.getElementById("lastUpdate").textContent =
+            now.toLocaleTimeString("id-ID");
+
+          // Status data
+          document.getElementById("dataStatus").textContent = "Menerima data";
+
+          document.getElementById("dataStatus").className = "status online";
+
+          // =========================
+          // UPDATE GRAFIK
+          // =========================
+
+          const timeLabel = now.toLocaleTimeString("id-ID");
+
+          soilChart.data.labels.push(timeLabel);
+
+          soilChart.data.datasets[0].data.push(data.soil);
+
+          // Maksimal 20 data terakhir
+          if (soilChart.data.labels.length > 20) {
+            soilChart.data.labels.shift();
+
+            soilChart.data.datasets[0].data.shift();
+          }
+
+          soilChart.update("none");
+        } catch (error) {
+          console.error("Data tidak valid:", error);
+        }
+      });
+
+      // =========================
+      // DETEKSI DATA TERHENTI
+      // =========================
+
+      setInterval(function () {
+        if (
+          !client.connected ||
+          !document.getElementById("lastUpdate").textContent.includes(":")
+        ) {
+          return;
+        }
+        const last = document.getElementById("lastUpdate").textContent;
+
+        const parts = last.split(":");
+
+        // Pemeriksaan menggunakan timestamp lokal
+        if (
+          window.lastReceivedAt &&
+          Date.now() - window.lastReceivedAt > 15000
+        ) {
+          document.getElementById("dataStatus").textContent = "Data terhenti";
+
+          document.getElementById("dataStatus").className = "status offline";
+        }
+      }, 3000);
+    </script>
+  </body>
+</html>
