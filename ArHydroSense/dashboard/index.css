@@ -1,0 +1,186 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: #f1f5f9;
+  color: #1e293b;
+  padding: 25px;
+}
+
+.container {
+  max-width: 1200px;
+  margin: auto;
+}
+
+header {
+  background: #14532d;
+  color: white;
+  padding: 25px;
+  border-radius: 15px;
+  margin-bottom: 25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+header h1 {
+  font-size: 27px;
+  margin-bottom: 8px;
+}
+
+header p {
+  color: #dcfce7;
+  font-size: 14px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  border: none;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    transform 0.1s ease;
+}
+
+.btn:hover {
+  opacity: 0.92;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-light {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.connection {
+  background: white;
+  padding: 17px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  box-shadow: 0 2px 8px #00000008;
+}
+
+.saved-info {
+  font-size: 13px;
+  color: #475569;
+}
+
+.status {
+  font-weight: bold;
+}
+
+.online {
+  color: #16a34a;
+}
+
+.offline {
+  color: #dc2626;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px #00000008;
+}
+
+.card h3 {
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 17px;
+}
+
+.value {
+  font-size: 32px;
+  font-weight: bold;
+  color: #14532d;
+}
+
+.unit {
+  font-size: 16px;
+  color: #64748b;
+}
+
+.description {
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.panel {
+  background: white;
+  padding: 23px;
+  border-radius: 14px;
+  margin-bottom: 22px;
+  box-shadow: 0 2px 8px #00000008;
+}
+
+.panel h2 {
+  font-size: 18px;
+  margin-bottom: 20px;
+}
+
+.pump {
+  font-size: 25px;
+  font-weight: bold;
+}
+
+.pump-on {
+  color: #16a34a;
+}
+
+.pump-off {
+  color: #dc2626;
+}
+
+.footer {
+  text-align: center;
+  color: #64748b;
+  padding: 20px;
+  font-size: 13px;
+}
+
+@media (max-width: 750px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  header h1 {
+    font-size: 22px;
+  }
+}
